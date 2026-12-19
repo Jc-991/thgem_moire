@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THGEM moiré explorer</title>
+<meta name="claude:search" content="Interactive simulation of the moiré pattern formed by two stacked THGEM hole plates seen by a pinhole camera. Drag the camera and the front plate in a side view to set camera distance and plate separation, turn the front plate with a 0–360° slider or play an animation, and watch the simulated camera image with the moiré wavelength measured from it and the calculated value.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#111315);--panel:light-dark(#ffffff,#1a1d20);--ink:light-dark(#16181b,#ecebe8);--mute:light-dark(#5d6168,#9ea3aa);--line:light-dark(#d9d4cc,#2c3135);--cu:light-dark(#b25d27,#e08a4f);--fr4:#d9c27a;--hi:light-dark(#0f6e8c,#5cc4e6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(3vw,16px) 6px}
+h1{font:700 clamp(26px,3.4vw,40px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:6px 0 0;color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;padding:12px max(3vw,16px) 24px;max-width:1500px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font:500 18px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+#side{width:100%;height:300px;display:block;touch-action:none;cursor:default}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+label{font-size:14px;color:var(--mute)}
+input[type=number]{width:96px;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--cu);height:44px}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--cu);border-color:var(--cu);color:#fff}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.angle{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:10px}
+.big{font:700 22px "Space Grotesk",sans-serif;min-width:5.5em;text-align:right}
+.view{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px;align-items:start}
+@media(max-width:560px){.view{grid-template-columns:minmax(0,1fr)}}
+.cam{position:relative;width:100%;aspect-ratio:1;background:#000;border-radius:6px;overflow:hidden}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+.read dl{margin:0;display:grid;gap:10px}
+.read dt{font-size:13px;color:var(--mute)}
+.read dd{margin:0;font:500 18px "Space Grotesk",sans-serif}
+.read dd.L{font:700 34px/1.05 "Space Grotesk",sans-serif;color:var(--cu)}
+.read .st{font-size:13px;color:var(--mute);min-height:1.5em}
+footer{padding:0 max(3vw,16px) 24px;color:var(--mute);font-size:13px;max-width:1500px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>THGEM moiré explorer</h1>
+  <p>Simulated: two warTPC THGEMs (0.8 mm pitch, Ø0.5 mm holes, 1 mm thick, Ø175 mm active area) in front of a uniform backlight, seen by an ideal pinhole camera.</p>
+</header>
+<main>
+  <section>
+    <h2>Set-up, side view</h2>
+    <canvas id="side" aria-label="Side view: drag the camera to change D, drag the front plate to change d"></canvas>
+    <p class="hint">Drag the camera to set D. Drag THGEM 1 to set d (the camera keeps its distance D to THGEM 1). D and d are drawn at different scales.</p>
+    <div class="row">
+      <label for="D">D (mm)</label><input id="D" type="number" min="10" max="1000" step="1" value="850">
+      <label for="d">d (mm)</label><input id="d" type="number" min="2" max="200" step="0.5" value="40">
+      <label for="speed">Play speed</label>
+      <select id="speed"><option value="2">2°/s</option><option value="5" selected>5°/s</option><option value="15">15°/s</option><option value="45">45°/s</option></select>
+    </div>
+    <div class="angle">
+      <button id="play" class="main" type="button">Play</button>
+      <input id="theta" type="range" min="0" max="360" step="0.05" value="2" aria-label="Relative angle of THGEM 1, degrees">
+      <span class="big" id="thetaOut">2.00°</span>
+    </div>
+    <div class="row">
+      <label for="thetaN">Relative angle θ (deg)</label><input id="thetaN" type="number" min="0" max="360" step="0.05" value="2">
+      <button id="minus" type="button">−0.1°</button><button id="plus" type="button">+0.1°</button>
+    </div>
+  </section>
+  <section>
+    <h2>What the camera sees</h2>
+    <div class="view">
+      <div>
+        <div class="cam"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+        <label for="zoom">Field of view at THGEM 1: <b id="zoomOut">190 mm</b></label>
+        <input id="zoom" type="range" min="0" max="1" step="0.001" value="1" aria-label="Field of view">
+      </div>
+      <div class="read">
+        <dl>
+          <dt>Measured moiré wavelength (from the image)</dt><dd class="L" id="Lm">…</dd>
+          <dt>Calculated</dt><dd id="Lc">…</dd>
+          <dt>Measured / calculated</dt><dd id="ratio">…</dd>
+          <dt>θ reduced to 0–30° (six-fold)</dt><dd id="te">…</dd>
+          <dt>Moiré direction</dt><dd id="dir">…</dd>
+          <dt>Far plate looks smaller by m</dt><dd id="m">…</dd>
+          <dt>Largest wavelength (θ = 0°)</dt><dd id="Lmax">…</dd>
+        </dl>
+        <p class="st" id="st"></p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Measurement: the image is low-passed below the hole lattice (Gaussian σ = 0.3 mm), the central disc of radius 70 mm is windowed and Fourier transformed, the strongest moiré peak and the two at ±60° are refined, and L = 2/(√3|k|). Calculation: apparent pitches a·D/z at each plate's mid-plane, L = a₁a₂/√(a₁² + a₂² − 2a₁a₂cos θ). The dashed circle marks the measured disc. Geometry: arXiv:2611.17389 §2.3.2 and M. Snape PhD thesis §4.4.2; triangular layout from bench photos; no rim assumed.</p>
+</footer>
+<script>
+{
+const A = 0.8, HOLE = 0.5, T = 1.0, RACT = 87.5, RMEAS = 70, SIG = 0.3, NM = 512;
+const $ = id => document.getElementById(id);
+const st = {D: 850, d: 40, theta: 2, zoom: 1, playing: false};
+
+// ---------------- calculation
+const teff = t => { const r = ((t % 60) + 60) % 60; return Math.min(r, 60 - r); };
+function calcL(t, D, d) {
+  const a1 = A * D / (D + T / 2), a2 = A * D / (D + d + T / 2), c = Math.cos(teff(t) * Math.PI / 180);
+  return a1 * a2 / Math.sqrt(a1 * a1 + a2 * a2 - 2 * a1 * a2 * c);
+}
+
+// ---------------- WebGL renderer
+const gl = $('gl').getContext('webgl2', {preserveDrawingBuffer: false});
+const VS = `#version 300 es
+in vec2 p; void main(){gl_Position=vec4(p,0,1);}`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uD,ud,uT,uHalf,uP,uR2,uRa2,uC,uS,uSig; uniform int uMode,uSS;
+out vec4 o;
+const float S3=1.7320508;
+bool hole(vec2 p,float c,float s){
+  if(dot(p,p)>uRa2) return false;
+  vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);
+  vec2 L=vec2(uP,S3*uP);
+  vec2 d1=q-L*floor(q/L+0.5);
+  vec2 q2=q-0.5*L; vec2 d2=q2-L*floor(q2/L+0.5);
+  return min(dot(d1,d1),dot(d2,d2))<uR2;
+}
+float tr(vec2 x){
+  if(!hole(x,uC,uS)) return 0.;
+  if(!hole(x*((uD+uT)/uD),uC,uS)) return 0.;
+  if(!hole(x*((uD+ud)/uD),1.,0.)) return 0.;
+  if(!hole(x*((uD+ud+uT)/uD),1.,0.)) return 0.;
+  return 1.;
+}
+void main(){
+  vec2 c=(gl_FragCoord.xy/uRes*2.-1.)*uHalf;
+  float px=2.*uHalf/uRes.x, v=0., w=0.;
+  if(uMode==0){
+    for(int j=0;j<8;j++){ if(j>=uSS) break;
+      for(int i=0;i<8;i++){ if(i>=uSS) break;
+        vec2 off=(vec2(float(i),float(j))+0.5)/float(uSS)-0.5;
+        v+=tr(c+off*px); w+=1.; } }
+    v/=w; o=vec4(vec3(pow(v,0.75)),1);
+  } else {
+    for(int j=-6;j<=6;j++) for(int i=-6;i<=6;i++){
+      vec2 off=vec2(float(i),float(j))*0.1;
+      float g=exp(-dot(off,off)/(2.*uSig*uSig));
+      v+=g*tr(c+off); w+=g; }
+    v/=w; float a=floor(v*255.)/255.; o=vec4(a,fract(v*255.),0,1);
+  }
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+let prog, U = {};
+if (gl) {
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uRes','uD','ud','uT','uHalf','uP','uR2','uRa2','uC','uS','uSig','uMode','uSS']) U[n] = gl.getUniformLocation(prog, n);
+} else { $('st').textContent = 'This browser has no WebGL2, so the camera view cannot be drawn.'; }
+
+// measurement framebuffer
+let fb, tex;
+if (gl) {
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, NM, NM, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function setU(w, h, half, mode, ss) {
+  const t = st.theta * Math.PI / 180;
+  gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uD, st.D); gl.uniform1f(U.ud, st.d); gl.uniform1f(U.uT, T);
+  gl.uniform1f(U.uHalf, half); gl.uniform1f(U.uP, A); gl.uniform1f(U.uR2, (HOLE / 2) ** 2);
+  gl.uniform1f(U.uRa2, RACT * RACT); gl.uniform1f(U.uC, Math.cos(t)); gl.uniform1f(U.uS, Math.sin(t));
+  gl.uniform1f(U.uSig, SIG); gl.uniform1i(U.uMode, mode); gl.uniform1i(U.uSS, ss);
+}
+const halfView = () => { const z = st.zoom; return 0.5 * Math.exp(Math.log(4) + z * (Math.log(190) - Math.log(4))); };
+function drawCam() {
+  if (!gl) return;
+  const cv = $('gl'), r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const n = Math.max(64, Math.min(1100, Math.round(r.width * dpr)));
+  if (cv.width !== n) { cv.width = cv.height = n; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, n, n);
+  setU(n, n, halfView(), 0, 4); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  drawOverlay();
+}
+function drawOverlay() {
+  const ov = $('ov'), r = ov.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  ov.width = Math.round(r.width * dpr); ov.height = Math.round(r.height * dpr);
+  const c = ov.getContext('2d'), s = ov.width / (2 * halfView());
+  c.setLineDash([8 * dpr, 6 * dpr]); c.strokeStyle = 'rgba(92,196,230,0.8)'; c.lineWidth = 1.5 * dpr;
+  c.beginPath(); c.arc(ov.width / 2, ov.height / 2, RMEAS * s, 0, 2 * Math.PI); c.stroke(); c.setLineDash([]);
+  const nice = [0.5, 1, 2, 5, 10, 20, 50]; const bar = nice.find(v => v * s > ov.width * 0.12) || 50;
+  c.fillStyle = '#fff'; c.fillRect(14 * dpr, ov.height - 20 * dpr, bar * s, 4 * dpr);
+  c.font = `${13 * dpr}px Inter, sans-serif`; c.fillText(`${bar} mm`, 14 * dpr, ov.height - 28 * dpr);
+}
+function renderMeasure() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, NM, NM);
+  setU(NM, NM, RMEAS, 1, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const px = new Uint8Array(NM * NM * 4); gl.readPixels(0, 0, NM, NM, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const v = new Float32Array(NM * NM);
+  for (let i = 0; i < NM * NM; i++) v[i] = (px[4 * i] + px[4 * i + 1] / 255) / 255;
+  return v;
+}
+
+// ---------------- measuring worker (FFT + sub-bin refinement)
+const WORKER = `
+const S3=Math.sqrt(3);
+function fft(re,im,n){for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;
+  for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,vr=re[q]*cr-im[q]*ci,vi=re[q]*ci+im[q]*cr;
+   re[q]=re[p]-vr;im[q]=im[p]-vi;re[p]+=vr;im[p]+=vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t;}}}}
+onmessage=e=>{
+ const {id,v,n,px,rmeas,fhi}=e.data, N=2*n, xs=new Float64Array(n);
+ for(let i=0;i<n;i++) xs[i]=(i-(n-1)/2)*px;
+ const g=new Float64Array(n*n); let sw=0,svw=0;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=Math.hypot(xs[x],xs[y]);const w=r<rmeas?Math.cos(Math.PI*r/(2*rmeas))**2:0;g[y*n+x]=w;sw+=w;svw+=w*v[y*n+x];}
+ const mean=svw/sw; for(let i=0;i<n*n;i++) g[i]=g[i]*(v[i]-mean);
+ const re=new Float64Array(N*N), im=new Float64Array(N*N), rr=new Float64Array(N), ri=new Float64Array(N);
+ for(let y=0;y<n;y++){rr.fill(0);ri.fill(0);for(let x=0;x<n;x++)rr[x]=g[y*n+x];fft(rr,ri,N);re.set(rr,y*N);im.set(ri,y*N);}
+ for(let x=0;x<N;x++){for(let y=0;y<N;y++){rr[y]=re[y*N+x];ri[y]=im[y*N+x];}fft(rr,ri,N);for(let y=0;y<N;y++){re[y*N+x]=rr[y];im[y*N+x]=ri[y];}}
+ const P=new Float64Array(N*N); for(let i=0;i<N*N;i++) P[i]=re[i]*re[i]+im[i]*im[i];
+ const fq=k=>(k<N/2?k:k-N)/(N*px), flo=2/rmeas;
+ let best=-1,bi=-1;
+ for(let y=0;y<N;y++){const fy=fq(y);for(let x=0;x<N;x++){const f=Math.hypot(fq(x),fy);if(f<=flo||f>=fhi)continue;const p=P[y*N+x];if(p>best){best=p;bi=y*N+x;}}}
+ if(bi<0){postMessage({id,ok:false,why:'no peak'});return;}
+ const k0=[fq(bi%N),fq(Math.floor(bi/N))];
+ const cosx=new Float64Array(n),sinx=new Float64Array(n);
+ function pow(kx,ky){for(let i=0;i<n;i++){cosx[i]=Math.cos(2*Math.PI*kx*xs[i]);sinx[i]=Math.sin(2*Math.PI*kx*xs[i]);}
+  let sr=0,si=0;for(let y=0;y<n;y++){let a=0,b=0;const o=y*n;for(let x=0;x<n;x++){const q=g[o+x];a+=q*cosx[x];b-=q*sinx[x];}
+   const c=Math.cos(2*Math.PI*ky*xs[y]),s=-Math.sin(2*Math.PI*ky*xs[y]);sr+=a*c-b*s;si+=a*s+b*c;}
+  return Math.log(sr*sr+si*si+1e-300);}
+ const df=1/(N*px), ks=[];
+ for(const rot of [0,60,-60]){const t=rot*Math.PI/180;let k=[k0[0]*Math.cos(t)-k0[1]*Math.sin(t),k0[0]*Math.sin(t)+k0[1]*Math.cos(t)];
+  // nearest coarse maximum
+  const ix=Math.round(k[0]/df),iy=Math.round(k[1]/df);let bp=-1;
+  for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const X=((ix+dx)%N+N)%N,Y=((iy+dy)%N+N)%N;if(P[Y*N+X]>bp){bp=P[Y*N+X];k=[(ix+dx)*df,(iy+dy)*df];}}
+  let h=df/2;
+  for(let it=0;it<7;it++){const p0=pow(k[0],k[1]),a=pow(k[0]+h,k[1]),b=pow(k[0]-h,k[1]),c=pow(k[0],k[1]+h),d=pow(k[0],k[1]-h);
+   const ddx=b-2*p0+a,ddy=d-2*p0+c;let sx=ddx<0?0.5*(b-a)/ddx*h:0,sy=ddy<0?0.5*(d-c)/ddy*h:0;
+   sx=Math.max(-h,Math.min(h,sx));sy=Math.max(-h,Math.min(h,sy));k=[k[0]+sx,k[1]+sy];h/=2.5;}
+  ks.push(k);}
+ const mags=ks.map(k=>Math.hypot(k[0],k[1])), L=2/(S3*(mags.reduce((s,m)=>s+m,0)/3));
+ const dir=((Math.atan2(ks[0][1],ks[0][0])*180/Math.PI)%60+60)%60;
+ postMessage({id,ok:true,L,dir,spread:2/(S3*Math.min(...mags))-2/(S3*Math.max(...mags)),fmin:Math.min(...mags),flo});
+};`;
+const worker = new Worker(URL.createObjectURL(new Blob([WORKER], {type: 'text/javascript'})));
+let reqId = 0, busy = false, pending = false;
+worker.onmessage = e => {
+  busy = false;
+  const r = e.data;
+  if (r.id === reqId) showMeasured(r);
+  if (pending) { pending = false; measure(); }
+};
+function measure() {
+  if (!gl) return;
+  if (busy) { pending = true; return; }
+  busy = true; reqId++;
+  $('st').textContent = 'Measuring…';
+  const v = renderMeasure();
+  const fhi = 0.75 * 2 / (Math.sqrt(3) * A);
+  worker.postMessage({id: reqId, v, n: NM, px: 2 * RMEAS / NM, rmeas: RMEAS, fhi}, [v.buffer]);
+}
+function showMeasured(r) {
+  $('Lm').style.opacity = $('ratio').style.opacity = 1;
+  const Lc = calcL(st.theta, st.D, st.d);
+  if (!r.ok || r.fmin < 1.5 * r.flo) {
+    $('Lm').textContent = 'n/a'; $('ratio').textContent = '—'; $('dir').textContent = '—';
+    $('st').textContent = Lc > RMEAS / 2 ? 'The wavelength is too long to measure inside the 70 mm disc.' : 'No moiré peak found.';
+    return;
+  }
+  $('Lm').textContent = fmt(r.L) + ' mm';
+  $('ratio').textContent = (r.L / Lc).toFixed(4);
+  $('dir').textContent = r.dir.toFixed(2) + '° (mod 60°)';
+  $('st').textContent = r.L < 4 * A ? 'Moiré shorter than 4 pitches: the pattern is close to the hole scale.' : '';
+}
+const fmt = x => x >= 10 ? x.toFixed(2) : x.toFixed(3);
+
+// ---------------- side view
+const side = $('side'), sc = side.getContext('2d');
+let geo = {};
+function layout() {
+  const r = side.getBoundingClientRect(), W = r.width, H = r.height;
+  const xFar = W - 70, dz = Math.min(0.3 * W, 260), Dz = xFar - dz - 70;
+  geo = {W, H, xFar, kd: dz / 200, kD: Dz / 1000, cy: H / 2 - 10, ph: Math.min(H * 0.62, 190)};
+  geo.xNear = xFar - st.d * geo.kd; geo.xCam = geo.xNear - st.D * geo.kD;
+}
+const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
+function css(n) { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; }
+function arrow(c, x0, x1, y, txt) {
+  c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
+  for (const [x, s] of [[x0, 1], [x1, -1]]) { c.beginPath(); c.moveTo(x + 7 * s, y - 4); c.lineTo(x, y); c.lineTo(x + 7 * s, y + 4); c.stroke(); }
+  c.textAlign = 'center'; c.fillText(txt, (x0 + x1) / 2, y - 7);
+}
+function drawSide() {
+  const dpr = devicePixelRatio || 1, r = side.getBoundingClientRect();
+  side.width = Math.round(r.width * dpr); side.height = Math.round(r.height * dpr);
+  layout();
+  const c = sc, {W, H, xFar, xNear, xCam, cy, ph} = geo, ink = getComputedStyle(document.body).color;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const cu = css('--cu'), mute = css('--mute');
+  // backlight
+  c.fillStyle = '#fff6c8'; c.strokeStyle = ink; c.lineWidth = 1;
+  c.fillRect(xFar + 28, cy - ph / 2 - 10, 12, ph + 20); c.strokeRect(xFar + 28, cy - ph / 2 - 10, 12, ph + 20);
+  // rays to active edge of far plate
+  c.strokeStyle = 'rgba(224,160,0,0.55)';
+  for (const s of [-1, -0.5, 0.5, 1]) { c.beginPath(); c.moveTo(xCam + 18, cy); c.lineTo(xFar, cy + s * ph * 0.41); c.stroke(); }
+  c.strokeStyle = mute; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(xCam + 18, cy); c.lineTo(xFar + 28, cy); c.stroke(); c.setLineDash([]);
+  // plates
+  for (const [x, lab, al, lx, ly] of [[xNear, 'THGEM 1 (front, turns by θ)', 'right', xNear + 6, cy - ph / 2 - 10],
+                                      [xFar, 'THGEM 2 (fixed)', 'right', W - 4, cy - ph / 2 - 28]]) {
+    c.fillStyle = css('--fr4'); c.fillRect(x - 3, cy - ph / 2, 6, ph);
+    c.fillStyle = cu; c.fillRect(x - 3, cy - ph * 0.41, 1.5, ph * 0.82); c.fillRect(x + 1.5, cy - ph * 0.41, 1.5, ph * 0.82);
+    c.strokeStyle = ink; c.strokeRect(x - 3, cy - ph / 2, 6, ph);
+    c.fillStyle = ink; c.font = '600 13px Inter, sans-serif'; c.textAlign = al;
+    c.fillText(lab, lx, ly);
+  }
+  // rotation dial on THGEM 1
+  const t = st.theta * Math.PI / 180, rx = xNear - 30, ry = cy + ph / 2 - 16;
+  c.strokeStyle = cu; c.lineWidth = 2; c.beginPath(); c.arc(rx, ry, 12, 0, 2 * Math.PI); c.stroke();
+  c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + 12 * Math.cos(-t), ry + 12 * Math.sin(-t)); c.stroke(); c.lineWidth = 1;
+  // camera
+  c.fillStyle = drag === 'cam' ? cu : '#3a3f45'; c.strokeStyle = ink;
+  c.beginPath(); c.roundRect(xCam - 34, cy - 16, 40, 32, 5); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(xCam + 6, cy - 9); c.lineTo(xCam + 18, cy - 5); c.lineTo(xCam + 18, cy + 5); c.lineTo(xCam + 6, cy + 9); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = ink; c.textAlign = 'center'; c.font = '600 13px Inter, sans-serif'; c.fillText('Camera', xCam - 10, cy + 34);
+  if (drag === 'near') { c.strokeStyle = cu; c.lineWidth = 2; c.strokeRect(xNear - 7, cy - ph / 2 - 4, 14, ph + 8); c.lineWidth = 1; }
+  // dimensions
+  c.strokeStyle = ink; c.fillStyle = ink; c.font = '13px Inter, sans-serif';
+  const yd = H - 22;
+  arrow(c, xCam + 18, xNear, yd, `D = ${st.D.toFixed(0)} mm`);
+  arrow(c, xNear, xFar, yd - 30, `d = ${st.d.toFixed(1)} mm`);
+}
+let drag = null;
+side.addEventListener('pointerdown', e => {
+  const r = side.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (Math.abs(x - (geo.xCam - 10)) < 32 && Math.abs(y - geo.cy) < 30) drag = 'cam';
+  else if (Math.abs(x - geo.xNear) < 14 && Math.abs(y - geo.cy) < geo.ph / 2 + 10) drag = 'near';
+  if (drag) { side.setPointerCapture(e.pointerId); drawSide(); }
+});
+side.addEventListener('pointermove', e => {
+  const r = side.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!drag) {
+    const over = (Math.abs(x - (geo.xCam - 10)) < 32 && Math.abs(y - geo.cy) < 30) || (Math.abs(x - geo.xNear) < 14 && Math.abs(y - geo.cy) < geo.ph / 2 + 10);
+    side.style.cursor = over ? 'grab' : 'default'; return;
+  }
+  side.style.cursor = 'grabbing';
+  if (drag === 'cam') st.D = clamp(Math.round((geo.xNear - 18 - x) / geo.kD), 10, 1000);
+  else st.d = clamp(Math.round((geo.xFar - x) / geo.kd * 2) / 2, 2, 200);
+  changed();
+});
+const endDrag = () => { if (drag) { drag = null; drawSide(); } };
+side.addEventListener('pointerup', endDrag); side.addEventListener('pointercancel', endDrag);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// ---------------- controls and state
+let timer = 0, raf = 0;
+function changed() {
+  $('D').value = st.D; $('d').value = st.d; $('theta').value = st.theta; $('thetaN').value = +st.theta.toFixed(2);
+  $('thetaOut').textContent = st.theta.toFixed(2) + '°';
+  $('zoomOut').textContent = (2 * halfView()).toFixed(halfView() < 5 ? 1 : 0) + ' mm';
+  const Lc = calcL(st.theta, st.D, st.d), m = (st.D + T / 2) / (st.D + st.d + T / 2);
+  $('Lc').textContent = fmt(Lc) + ' mm'; $('te').textContent = teff(st.theta).toFixed(2) + '°';
+  $('m').textContent = m.toFixed(5); $('Lmax').textContent = fmt(calcL(0, st.D, st.d)) + ' mm';
+  $('Lm').style.opacity = $('ratio').style.opacity = 0.4;
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawSide(); drawCam(); });
+  clearTimeout(timer); timer = setTimeout(measure, st.playing ? 0 : 120);
+  window.claude?.hot?.snapshot?.(() => ({D: st.D, d: st.d, theta: st.theta, zoom: st.zoom}));
+}
+$('D').addEventListener('input', e => { const v = +e.target.value; if (v >= 10 && v <= 1000) { st.D = v; changed(); } });
+$('d').addEventListener('input', e => { const v = +e.target.value; if (v >= 2 && v <= 200) { st.d = v; changed(); } });
+$('D').addEventListener('change', e => { st.D = clamp(+e.target.value || st.D, 10, 1000); changed(); });
+$('d').addEventListener('change', e => { st.d = clamp(+e.target.value || st.d, 2, 200); changed(); });
+$('theta').addEventListener('input', e => { st.theta = +e.target.value; changed(); });
+$('thetaN').addEventListener('input', e => { const v = +e.target.value; if (v >= 0 && v <= 360) { st.theta = v; changed(); } });
+$('minus').addEventListener('click', () => { st.theta = clamp(+(st.theta - 0.1).toFixed(2), 0, 360); changed(); });
+$('plus').addEventListener('click', () => { st.theta = clamp(+(st.theta + 0.1).toFixed(2), 0, 360); changed(); });
+$('zoom').addEventListener('input', e => { st.zoom = +e.target.value; changed(); });
+let last = 0;
+function tick(now) {
+  if (!st.playing) return;
+  const dt = last ? (now - last) / 1000 : 0; last = now;
+  st.theta = (st.theta + dt * +$('speed').value) % 360; changed();
+  requestAnimationFrame(tick);
+}
+$('play').addEventListener('click', () => {
+  st.playing = !st.playing; $('play').textContent = st.playing ? 'Pause' : 'Play';
+  if (st.playing) { last = 0; requestAnimationFrame(tick); }
+});
+const ro = new ResizeObserver(() => { drawSide(); drawCam(); }); ro.observe(side); ro.observe($('gl'));
+function start(s) {
+  if (s && typeof s.D === 'number') Object.assign(st, {D: clamp(s.D, 10, 1000), d: s.d, theta: s.theta, zoom: s.zoom});
+  $('zoom').value = st.zoom; changed();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

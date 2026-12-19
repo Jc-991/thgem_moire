@@ -39,6 +39,24 @@ python3 simulation/thgem_moire/moire_tool.py --D 850 --d 40
 Output in `output/D<D>_d<d>/`: `images/theta_*.png`, `moire_patterns.png`, `wavelengths.csv`,
 `comparison.png`, `README.txt`. Methods and column definitions are in the script's docstring and the README.txt.
 
+## Interactive animation — `animation/index.html`
+
+Open `simulation/thgem_moire/animation/index.html` in a browser (needs WebGL2; no install), or use the
+claude.ai artifact "THGEM moiré explorer" (https://claude.ai/artifact/KWQvivuAEY4QuJGxcbzEB1).
+
+- Side view: drag the **camera** to set D (10–1000 mm; 0 is not possible, the pinhole would sit on the plate); drag **THGEM 1** (front plate) to set d (2–200 mm).
+  The camera keeps its distance D to THGEM 1 while you move the plate. D and d can also be typed.
+- **Angle bar**: relative angle 0–360°, ±0.1° buttons, and Play (2–45 °/s) to animate the rotation.
+- **Camera view**: the same ideal pinhole model as `moire_tool.py`, drawn on the GPU (4×4 rays per pixel);
+  the field-of-view slider zooms from the whole plate (190 mm) down to 4 mm, where single holes show.
+- **Readout**: measured wavelength from the image, calculated wavelength, their ratio, θ reduced to 0–30°,
+  moiré direction, m and the largest wavelength. The measured value greys out while it is being updated.
+- Measurement in the page: Gaussian low-pass σ = 0.3 mm on a 512 × 512 grid over the central Ø140 mm, windowed
+  FFT, strongest moiré peak and the two at ±60° refined by the continuous Fourier transform. It reports n/a
+  when the wavelength is too long for the 70 mm disc (above about 27 mm, e.g. very small d).
+- Checked against `moire_tool.py` at D = 850 mm, d = 40 mm: θ = 0, 2, 5, 10, 30, 45° and equivalent angles
+  (58°, 123°, 359.5°) agree to the displayed precision, ratio 1.0000.
+
 ## Result for D = 850 mm, d = 40 mm (SIMULATED)
 
 | | Measured / calculated |
