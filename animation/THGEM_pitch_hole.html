@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THGEM moiré: pitch and hole size</title>
+<meta name="claude:search" content="Interactive simulation of the moiré pattern of two stacked THGEM hole plates seen by a pinhole camera at a fixed distance, with the hole pitch and hole diameter as sliders. Sweep pitch, hole size or the relative angle and watch the simulated camera image, the measured and calculated moiré wavelength, the moiré contrast and the light lost to the hole walls, with charts of wavelength against angle and contrast against hole size.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#111315);--panel:light-dark(#ffffff,#1a1d20);--ink:light-dark(#16181b,#ecebe8);--mute:light-dark(#5d6168,#9ea3aa);--line:light-dark(#d9d4cc,#2c3135);--cu:light-dark(#b25d27,#d9773a);--s2:light-dark(#0079a8,#3aa6cc);--hi:light-dark(#0f6e8c,#5cc4e6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(3vw,16px) 6px;max-width:1500px}
+h1{font:700 clamp(26px,3.4vw,40px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:6px 0 0;color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;padding:12px max(3vw,16px) 16px;max-width:1500px}
+main.charts{padding-top:0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font:500 18px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+#cell{width:100%;height:230px;display:block;border-radius:6px}
+.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 96px;gap:4px 12px;align-items:center;margin-top:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:12px}
+label{font-size:14px;color:var(--mute)}
+input[type=number]{width:96px;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--cu);height:44px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--cu);vertical-align:middle}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--cu);border-color:var(--cu);color:#fff;min-width:6em}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.view{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:14px;align-items:start}
+@media(max-width:560px){.view{grid-template-columns:minmax(0,1fr)}}
+.cam{position:relative;width:100%;aspect-ratio:1;background:#000;border-radius:6px;overflow:hidden}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+.read dl{margin:0;display:grid;gap:8px}
+.read dt{font-size:13px;color:var(--mute)}
+.read dd{margin:0;font:500 17px "Space Grotesk",sans-serif}
+.read dd.L{font:700 34px/1.05 "Space Grotesk",sans-serif;color:var(--cu)}
+.read .st{font-size:13px;color:var(--mute);min-height:1.5em}
+.chart{position:relative}
+.chart svg{width:100%;height:280px;display:block;overflow:visible}
+.chart svg text{font:13px Inter,sans-serif;fill:var(--mute)}
+.chart svg .lab{fill:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:0 0 4px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;line-height:1.45;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none}
+footer{padding:0 max(3vw,16px) 24px;color:var(--mute);font-size:13px;max-width:1500px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>THGEM moiré: pitch and hole size</h1>
+  <p>Simulated. Two identical THGEMs (1 mm thick, triangular hole layout, Ø175 mm active area) in front of a uniform backlight, ideal pinhole camera. Fixed set-up: D = 550 mm (camera to THGEM 1), d = 40 mm (THGEM 1 to THGEM 2).</p>
+</header>
+<main>
+  <section>
+    <h2>Hole lattice, 6 mm across</h2>
+    <canvas id="cell" aria-label="Close-up of the two hole lattices: light passes where a hole of THGEM 1 overlaps a hole of THGEM 2"></canvas>
+    <p class="hint">Bright = light passing both plates. Orange rings: THGEM 2 (fixed). Blue rings: THGEM 1, turned by θ.</p>
+    <div class="ctl">
+      <label for="a">Pitch (mm)</label><input id="a" type="range" min="0.4" max="2" step="0.01" value="0.8"><input id="aN" type="number" min="0.4" max="2" step="0.01" value="0.8" aria-label="Pitch, mm">
+      <label for="h">Hole Ø (mm)</label><input id="h" type="range" min="0.1" max="0.75" step="0.01" value="0.5"><input id="hN" type="number" min="0.1" max="1.95" step="0.01" value="0.5" aria-label="Hole diameter, mm">
+      <label for="theta">Angle θ (°)</label><input id="theta" type="range" min="0" max="60" step="0.05" value="2"><input id="thetaN" type="number" min="0" max="60" step="0.05" value="2" aria-label="Relative angle, degrees">
+    </div>
+    <div class="row">
+      <label><input id="keep" type="checkbox"> Keep Ø / pitch when the pitch changes</label>
+      <button id="war" type="button">warTPC: 0.8 / Ø0.5</button>
+      <button id="minus" type="button">θ −0.1°</button><button id="plus" type="button">θ +0.1°</button>
+    </div>
+    <div class="row">
+      <button id="play" class="main" type="button">Play</button>
+      <label for="mode">Sweep</label>
+      <select id="mode"><option value="theta">angle θ, 0–60°</option><option value="a">pitch, 0.4–2 mm</option><option value="h">hole Ø</option></select>
+      <label for="speed">Speed</label>
+      <select id="speed"><option value="0.4">slow</option><option value="1" selected>normal</option><option value="3">fast</option></select>
+    </div>
+    <p class="hint">Hole Ø is limited to pitch − 0.05 mm (holes must not touch).</p>
+  </section>
+  <section>
+    <h2>What the camera sees</h2>
+    <div class="view">
+      <div>
+        <div class="cam"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+        <label for="zoom">Field of view at THGEM 1: <b id="zoomOut">190 mm</b></label>
+        <input id="zoom" type="range" min="0" max="1" step="0.001" value="1" aria-label="Field of view">
+      </div>
+      <div class="read">
+        <dl>
+          <dt>Measured moiré wavelength</dt><dd class="L" id="Lm">…</dd>
+          <dt>Calculated</dt><dd id="Lc">…</dd>
+          <dt>Measured / calculated</dt><dd id="ratio">…</dd>
+          <dt>Wavelength / pitch</dt><dd id="Lp">…</dd>
+          <dt>Largest wavelength (θ = 0°)</dt><dd id="Lmax">…</dd>
+          <dt>Open area of one plate</dt><dd id="open">…</dd>
+          <dt>Light through both plates (centre)</dt><dd id="T2">…</dd>
+          <dt>Moiré modulation, measured / calculated</dt><dd id="mod">…</dd>
+          <dt>Light at r = 80 mm vs centre (hole walls)</dt><dd id="edge">…</dd>
+        </dl>
+        <p class="st" id="st"></p>
+      </div>
+    </div>
+  </section>
+</main>
+<main class="charts">
+  <section>
+    <h2>Wavelength scales with the pitch; hole size does not change it</h2>
+    <div class="legend"><span><i style="background:var(--cu)"></i>this pitch</span><span><i style="background:var(--s2)"></i>warTPC, 0.8 mm</span></div>
+    <div class="chart" id="c1"><svg id="s1" role="img" aria-label="Calculated moiré wavelength against relative angle, log scale"></svg><div class="tip" id="t1"></div></div>
+    <p class="hint">Calculated L(θ), log scale. Every curve is the same shape: L / pitch depends only on θ, D and d.</p>
+  </section>
+  <section>
+    <h2>Hole size trades light for contrast</h2>
+    <div class="legend"><span><i style="background:var(--cu)"></i>moiré signal (light × modulation), relative</span><span><i style="background:var(--s2)"></i>modulation depth</span></div>
+    <div class="chart" id="c2"><svg id="s2" role="img" aria-label="Moiré signal and modulation depth against hole diameter at the current pitch"></svg><div class="tip" id="t2"></div></div>
+    <p class="hint">Calculated at the plate centre for this pitch, no low-pass, no hole walls. The signal peaks at Ø = 0.663 × pitch.</p>
+  </section>
+</main>
+<footer>
+  <p>Camera view: same ideal pinhole model as <code>moire_tool.py</code> and <code>warTPC_THGEM.html</code>, drawn on the GPU (4×4 rays per pixel, every ray tested against all four plate faces). Measurement: Gaussian low-pass σ = 0.375 × pitch, 512 × 512 grid over the central disc (dashed circle, radius min(75 mm, 87 × pitch)), windowed FFT, the strongest moiré peak and the two at ±60° refined by the continuous Fourier transform, L = 2/(√3|k|); modulation = peak amplitude / mean. Calculation: apparent pitches a·D/z at each plate's mid-plane, L = a₁a₂/√(a₁² + a₂² − 2a₁a₂cos θ). Modulation depth of the first moiré harmonic = [2J₁(x)/x]² with x = 2πØ/(√3 a), times the low-pass factor exp(−2π²σ²k²). Light at r = 80 mm: a ray at angle α sees each hole as the overlap of its front and back openings, shifted by T·tan α. The 1 mm hole walls make the holes look smaller off-axis, so the measured modulation is higher than the formula (which ignores the walls): at 0.8 / Ø0.5, 28% against 23%. With zero thickness the two agree within about 1–10% (relative), and the wavelengths within 0.0001. All values are simulated.</p>
+</footer>
+<script>
+{
+const DD = 550, dd = 40, T = 1.0, RACT = 87.5, NM = 512, REF_A = 0.8, XOPT = 2.404826;
+const $ = id => document.getElementById(id);
+const st = {a: 0.8, h: 0.5, theta: 2, zoom: 1, keep: false, mode: 'theta', playing: false};
+const hEff = () => Math.max(0.1, Math.min(st.h, +(st.a - 0.05).toFixed(2)));
+const sig = () => 0.375 * st.a;
+const rMeas = () => Math.min(75, 87 * st.a);
+const fmt = x => x >= 10 ? x.toFixed(2) : x.toFixed(3);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// ---------------- calculation
+const teff = t => { const r = ((t % 60) + 60) % 60; return Math.min(r, 60 - r); };
+function calcL(t, a) {
+  const a1 = a * DD / (DD + T / 2), a2 = a * DD / (DD + dd + T / 2), c = Math.cos(teff(t) * Math.PI / 180);
+  return a1 * a2 / Math.sqrt(a1 * a1 + a2 * a2 - 2 * a1 * a2 * c);
+}
+function J1(x) {
+  const y = x * x;
+  return x * (72362614232.0 + y * (-7895059235.0 + y * (242396853.1 + y * (-2972611.439 + y * (15704.48260 + y * -30.16036606))))) /
+    (144725228442.0 + y * (2300535178.0 + y * (18583304.74 + y * (99447.43394 + y * (376.9991397 + y)))));
+}
+const xOf = (h, a) => 2 * Math.PI * h / (Math.sqrt(3) * a);
+const modDepth = (h, a) => { const x = xOf(h, a); return x < 1e-6 ? 1 : (2 * J1(x) / x) ** 2; };
+const signal = (h, a) => { const x = xOf(h, a); return (x * J1(x)) ** 2 / (XOPT * J1(XOPT)) ** 2; };
+const openFrac = (h, a) => Math.PI * h * h / (2 * Math.sqrt(3) * a * a);
+function lens(s, r) { if (s >= 2 * r) return 0; return 2 * r * r * Math.acos(s / (2 * r)) - (s / 2) * Math.sqrt(4 * r * r - s * s); }
+const edgeLight = h => { const r = h / 2; return (lens(T * 80 / DD, r) / (Math.PI * r * r)) ** 2; };
+const modCalc = (h, a, L) => modDepth(h, a) * Math.exp(-2 * Math.PI ** 2 * (0.375 * a) ** 2 * (2 / (Math.sqrt(3) * L)) ** 2);
+
+// ---------------- WebGL renderer
+const gl = $('gl').getContext('webgl2', {preserveDrawingBuffer: false});
+const VS = `#version 300 es
+in vec2 p; void main(){gl_Position=vec4(p,0,1);}`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uD,ud,uT,uHalf,uP,uR2,uRa2,uC,uS,uSig; uniform int uMode,uSS;
+out vec4 o;
+const float S3=1.7320508;
+bool hole(vec2 p,float c,float s){
+  if(dot(p,p)>uRa2) return false;
+  vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);
+  vec2 L=vec2(uP,S3*uP);
+  vec2 d1=q-L*floor(q/L+0.5);
+  vec2 q2=q-0.5*L; vec2 d2=q2-L*floor(q2/L+0.5);
+  return min(dot(d1,d1),dot(d2,d2))<uR2;
+}
+float tr(vec2 x){
+  if(!hole(x,uC,uS)) return 0.;
+  if(!hole(x*((uD+uT)/uD),uC,uS)) return 0.;
+  if(!hole(x*((uD+ud)/uD),1.,0.)) return 0.;
+  if(!hole(x*((uD+ud+uT)/uD),1.,0.)) return 0.;
+  return 1.;
+}
+void main(){
+  vec2 c=(gl_FragCoord.xy/uRes*2.-1.)*uHalf;
+  float px=2.*uHalf/uRes.x, v=0., w=0.;
+  if(uMode==0){
+    for(int j=0;j<8;j++){ if(j>=uSS) break;
+      for(int i=0;i<8;i++){ if(i>=uSS) break;
+        vec2 off=(vec2(float(i),float(j))+0.5)/float(uSS)-0.5;
+        v+=tr(c+off*px); w+=1.; } }
+    v/=w; o=vec4(vec3(pow(v,0.75)),1);
+  } else {
+    for(int j=-6;j<=6;j++) for(int i=-6;i<=6;i++){
+      vec2 off=vec2(float(i),float(j))*(uSig/3.);
+      float g=exp(-dot(off,off)/(2.*uSig*uSig));
+      v+=g*tr(c+off); w+=g; }
+    v/=w; float a=floor(v*255.)/255.; o=vec4(a,fract(v*255.),0,1);
+  }
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const U = {};
+let fb, tex;
+if (gl) {
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uRes','uD','ud','uT','uHalf','uP','uR2','uRa2','uC','uS','uSig','uMode','uSS']) U[n] = gl.getUniformLocation(prog, n);
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, NM, NM, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+} else { $('st').textContent = 'This browser has no WebGL2, so the camera view cannot be drawn.'; }
+function setU(w, h, half, mode, ss) {
+  const t = st.theta * Math.PI / 180;
+  gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uD, DD); gl.uniform1f(U.ud, dd); gl.uniform1f(U.uT, T);
+  gl.uniform1f(U.uHalf, half); gl.uniform1f(U.uP, st.a); gl.uniform1f(U.uR2, (hEff() / 2) ** 2);
+  gl.uniform1f(U.uRa2, RACT * RACT); gl.uniform1f(U.uC, Math.cos(t)); gl.uniform1f(U.uS, Math.sin(t));
+  gl.uniform1f(U.uSig, sig()); gl.uniform1i(U.uMode, mode); gl.uniform1i(U.uSS, ss);
+}
+const halfView = () => 0.5 * Math.exp(Math.log(2) + st.zoom * (Math.log(190) - Math.log(2)));
+function drawCam() {
+  if (!gl) return;
+  const cv = $('gl'), r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const n = Math.max(64, Math.min(1100, Math.round(r.width * dpr)));
+  if (cv.width !== n) { cv.width = cv.height = n; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, n, n);
+  setU(n, n, halfView(), 0, 4); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  drawOverlay();
+}
+function drawOverlay() {
+  const ov = $('ov'), r = ov.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  ov.width = Math.round(r.width * dpr); ov.height = Math.round(r.height * dpr);
+  const c = ov.getContext('2d'), s = ov.width / (2 * halfView());
+  c.setLineDash([8 * dpr, 6 * dpr]); c.strokeStyle = 'rgba(92,196,230,0.8)'; c.lineWidth = 1.5 * dpr;
+  c.beginPath(); c.arc(ov.width / 2, ov.height / 2, rMeas() * s, 0, 2 * Math.PI); c.stroke(); c.setLineDash([]);
+  const nice = [0.5, 1, 2, 5, 10, 20, 50]; const bar = nice.find(v => v * s > ov.width * 0.12) || 50;
+  c.fillStyle = '#fff'; c.fillRect(14 * dpr, ov.height - 20 * dpr, bar * s, 4 * dpr);
+  c.font = `${13 * dpr}px Inter, sans-serif`; c.fillText(`${bar} mm`, 14 * dpr, ov.height - 28 * dpr);
+}
+function renderMeasure() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, NM, NM);
+  setU(NM, NM, rMeas(), 1, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const px = new Uint8Array(NM * NM * 4); gl.readPixels(0, 0, NM, NM, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const v = new Float32Array(NM * NM);
+  for (let i = 0; i < NM * NM; i++) v[i] = (px[4 * i] + px[4 * i + 1] / 255) / 255;
+  return v;
+}
+
+// ---------------- measuring worker (FFT + sub-bin refinement + peak amplitude)
+const WORKER = `
+const S3=Math.sqrt(3);
+function fft(re,im,n){for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;
+  for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,vr=re[q]*cr-im[q]*ci,vi=re[q]*ci+im[q]*cr;
+   re[q]=re[p]-vr;im[q]=im[p]-vi;re[p]+=vr;im[p]+=vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t;}}}}
+onmessage=e=>{
+ const {id,v,n,px,rmeas,fhi}=e.data, N=2*n, xs=new Float64Array(n);
+ for(let i=0;i<n;i++) xs[i]=(i-(n-1)/2)*px;
+ const g=new Float64Array(n*n); let sw=0,svw=0;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=Math.hypot(xs[x],xs[y]);const w=r<rmeas?Math.cos(Math.PI*r/(2*rmeas))**2:0;g[y*n+x]=w;sw+=w;svw+=w*v[y*n+x];}
+ const mean=svw/sw; if(!(mean>0)){postMessage({id,ok:false,why:'dark'});return;}
+ for(let i=0;i<n*n;i++) g[i]=g[i]*(v[i]-mean);
+ const re=new Float64Array(N*N), im=new Float64Array(N*N), rr=new Float64Array(N), ri=new Float64Array(N);
+ for(let y=0;y<n;y++){rr.fill(0);ri.fill(0);for(let x=0;x<n;x++)rr[x]=g[y*n+x];fft(rr,ri,N);re.set(rr,y*N);im.set(ri,y*N);}
+ for(let x=0;x<N;x++){for(let y=0;y<N;y++){rr[y]=re[y*N+x];ri[y]=im[y*N+x];}fft(rr,ri,N);for(let y=0;y<N;y++){re[y*N+x]=rr[y];im[y*N+x]=ri[y];}}
+ const P=new Float64Array(N*N); for(let i=0;i<N*N;i++) P[i]=re[i]*re[i]+im[i]*im[i];
+ const fq=k=>(k<N/2?k:k-N)/(N*px), flo=2/rmeas;
+ let best=-1,bi=-1;
+ for(let y=0;y<N;y++){const fy=fq(y);for(let x=0;x<N;x++){const f=Math.hypot(fq(x),fy);if(f<=flo||f>=fhi)continue;const p=P[y*N+x];if(p>best){best=p;bi=y*N+x;}}}
+ if(bi<0){postMessage({id,ok:false,why:'no peak'});return;}
+ const k0=[fq(bi%N),fq(Math.floor(bi/N))];
+ const cosx=new Float64Array(n),sinx=new Float64Array(n);
+ function pow(kx,ky){for(let i=0;i<n;i++){cosx[i]=Math.cos(2*Math.PI*kx*xs[i]);sinx[i]=Math.sin(2*Math.PI*kx*xs[i]);}
+  let sr=0,si=0;for(let y=0;y<n;y++){let a=0,b=0;const o=y*n;for(let x=0;x<n;x++){const q=g[o+x];a+=q*cosx[x];b-=q*sinx[x];}
+   const c=Math.cos(2*Math.PI*ky*xs[y]),s=-Math.sin(2*Math.PI*ky*xs[y]);sr+=a*c-b*s;si+=a*s+b*c;}
+  return Math.log(sr*sr+si*si+1e-300);}
+ const df=1/(N*px), ks=[], amps=[];
+ for(const rot of [0,60,-60]){const t=rot*Math.PI/180;let k=[k0[0]*Math.cos(t)-k0[1]*Math.sin(t),k0[0]*Math.sin(t)+k0[1]*Math.cos(t)];
+  const ix=Math.round(k[0]/df),iy=Math.round(k[1]/df);let bp=-1;
+  for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const X=((ix+dx)%N+N)%N,Y=((iy+dy)%N+N)%N;if(P[Y*N+X]>bp){bp=P[Y*N+X];k=[(ix+dx)*df,(iy+dy)*df];}}
+  let h=df/2;
+  for(let it=0;it<7;it++){const p0=pow(k[0],k[1]),a=pow(k[0]+h,k[1]),b=pow(k[0]-h,k[1]),c=pow(k[0],k[1]+h),d=pow(k[0],k[1]-h);
+   const ddx=b-2*p0+a,ddy=d-2*p0+c;let sx=ddx<0?0.5*(b-a)/ddx*h:0,sy=ddy<0?0.5*(d-c)/ddy*h:0;
+   sx=Math.max(-h,Math.min(h,sx));sy=Math.max(-h,Math.min(h,sy));k=[k[0]+sx,k[1]+sy];h/=2.5;}
+  ks.push(k); amps.push(Math.sqrt(Math.exp(pow(k[0],k[1])))/(sw*mean));}
+ const mags=ks.map(k=>Math.hypot(k[0],k[1])), L=2/(S3*(mags.reduce((s,m)=>s+m,0)/3));
+ postMessage({id,ok:true,L,mod:amps.reduce((s,m)=>s+m,0)/3,fmin:Math.min(...mags),flo});
+};`;
+const worker = new Worker(URL.createObjectURL(new Blob([WORKER], {type: 'text/javascript'})));
+let reqId = 0, busy = false, pending = false, reqState = null;
+worker.onmessage = e => {
+  busy = false;
+  if (e.data.id === reqId) showMeasured(e.data, reqState);
+  if (pending) { pending = false; measure(); }
+};
+function measure() {
+  if (!gl) return;
+  if (busy) { pending = true; return; }
+  busy = true; reqId++;
+  reqState = {a: st.a, h: hEff(), theta: st.theta};
+  $('st').textContent = 'Measuring…';
+  const v = renderMeasure(), R = rMeas();
+  worker.postMessage({id: reqId, v, n: NM, px: 2 * R / NM, rmeas: R, fhi: 0.75 * 2 / (Math.sqrt(3) * st.a)}, [v.buffer]);
+}
+function showMeasured(r, s) {
+  for (const id of ['Lm', 'ratio', 'mod']) $(id).style.opacity = 1;
+  const Lc = calcL(s.theta, s.a), mc = modCalc(s.h, s.a, Lc);
+  if (!r.ok || r.fmin < 1.5 * r.flo) {
+    $('Lm').textContent = 'n/a'; $('ratio').textContent = '—'; $('mod').textContent = `— / ${(100 * mc).toFixed(1)} %`;
+    $('st').textContent = 2 / (Math.sqrt(3) * Lc) < 1.5 * r.flo ? `The wavelength is too long to measure inside the ${rMeas().toFixed(0)} mm disc.` : 'No moiré peak found.';
+    return;
+  }
+  $('Lm').textContent = fmt(r.L) + ' mm';
+  $('ratio').textContent = (r.L / Lc).toFixed(4);
+  $('mod').textContent = `${(100 * r.mod).toFixed(1)} / ${(100 * mc).toFixed(1)} %`;
+  $('st').textContent = r.L < 4 * s.a ? 'Moiré shorter than 4 pitches: the pattern is close to the hole scale.' : '';
+}
+
+// ---------------- lattice close-up
+const cell = $('cell');
+const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
+function css(n) { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; }
+function latticePath(c, cx, cy, s, a, r, t, span) {
+  const co = Math.cos(t), si = Math.sin(t), n = Math.ceil(span / a) + 2;
+  c.beginPath();
+  for (let j = -2 * n; j <= 2 * n; j++) for (let i = -n; i <= n; i++) {
+    const u = (i + (j & 1) * 0.5) * a, w = j * a * Math.sqrt(3) / 2;
+    const x = co * u - si * w, y = si * u + co * w;
+    if (Math.abs(x) > span || Math.abs(y) > span) continue;
+    c.moveTo(cx + (x + r) * s, cy - y * s); c.arc(cx + x * s, cy - y * s, r * s, 0, 2 * Math.PI);
+  }
+}
+function drawCell() {
+  const dpr = devicePixelRatio || 1, R = cell.getBoundingClientRect(), W = R.width, H = R.height;
+  cell.width = Math.round(W * dpr); cell.height = Math.round(H * dpr);
+  const c = cell.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = W / 6, cx = W / 2, cy = H / 2, span = Math.hypot(W, H) / s / 2 + 1, r = hEff() / 2, t = st.theta * Math.PI / 180;
+  c.fillStyle = '#2b2119'; c.fillRect(0, 0, W, H);
+  c.save(); latticePath(c, cx, cy, s, st.a, r, t, span); c.clip();
+  latticePath(c, cx, cy, s, st.a, r, 0, span); c.fillStyle = '#fff6c8'; c.fill(); c.restore();
+  c.lineWidth = 1.2;
+  latticePath(c, cx, cy, s, st.a, r, 0, span); c.strokeStyle = '#e08a4f'; c.stroke();
+  latticePath(c, cx, cy, s, st.a, r, t, span); c.strokeStyle = '#5cc4e6'; c.stroke();
+  // dimensions on THGEM 2, row through the centre
+  const y = cy + st.a * Math.sqrt(3) / 2 * s * 2, x0 = cx, x1 = cx + st.a * s;
+  c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 1.5; c.font = '600 13px Inter, sans-serif'; c.textAlign = 'center';
+  c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 4;
+  const ar = (xa, xb, yy, txt, up) => {
+    c.beginPath(); c.moveTo(xa, yy); c.lineTo(xb, yy); c.stroke();
+    for (const [x, d] of [[xa, 1], [xb, -1]]) { c.beginPath(); c.moveTo(x + 6 * d, yy - 4); c.lineTo(x, yy); c.lineTo(x + 6 * d, yy + 4); c.stroke(); }
+    c.fillText(txt, (xa + xb) / 2, yy + (up ? -8 : 18));
+  };
+  ar(x0, x1, y, `pitch ${st.a.toFixed(2)} mm`, false);
+  ar(cx - r * s, cx + r * s, cy - st.a * Math.sqrt(3) * s, `Ø ${hEff().toFixed(2)} mm`, true);
+  c.shadowBlur = 0;
+}
+
+// ---------------- charts
+const NS = 'http://www.w3.org/2000/svg';
+const PAD = {l: 46, r: 12, t: 10, b: 36};
+function frame(svg) { const r = svg.getBoundingClientRect(); return {W: r.width, H: r.height, w: r.width - PAD.l - PAD.r, h: r.height - PAD.t - PAD.b}; }
+const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+function drawC1() {
+  const svg = $('s1'), F = frame(svg); if (F.w < 50) return;
+  const th = Array.from({length: 241}, (_, i) => i * 0.25);
+  const cur = th.map(t => calcL(t, st.a)), ref = th.map(t => calcL(t, REF_A));
+  const lo = Math.log10(0.5), hi = Math.log10(40);
+  const X = t => PAD.l + t / 60 * F.w, Y = L => PAD.t + (hi - Math.log10(clamp(L, 0.5, 40))) / (hi - lo) * F.h;
+  let g = '';
+  for (const v of [0.5, 1, 2, 5, 10, 20, 40]) g += `<line x1="${PAD.l}" x2="${PAD.l + F.w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${PAD.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const v of [0, 10, 20, 30, 40, 50, 60]) g += `<text x="${X(v)}" y="${PAD.t + F.h + 18}" text-anchor="middle">${v}°</text>`;
+  g += `<text x="${PAD.l + F.w / 2}" y="${F.H - 2}" text-anchor="middle">relative angle θ</text><text x="12" y="${PAD.t + F.h / 2}" transform="rotate(-90 12 ${PAD.t + F.h / 2})" text-anchor="middle">L (mm)</text>`;
+  g += `<path d="${path(th.map((t, i) => [X(t), Y(ref[i])]))}" fill="none" stroke="var(--s2)" stroke-width="2"/>`;
+  g += `<path d="${path(th.map((t, i) => [X(t), Y(cur[i])]))}" fill="none" stroke="var(--cu)" stroke-width="2"/>`;
+  const tl = 46, cL = calcL(tl, st.a), rL = calcL(tl, REF_A), up = cL >= rL;
+  g += `<text class="lab" x="${X(tl)}" y="${Y(cL) + (up ? -8 : 16)}" text-anchor="middle">pitch ${st.a.toFixed(2)}</text>`;
+  if (Math.abs(st.a - REF_A) > 0.005) g += `<text class="lab" x="${X(tl)}" y="${Y(rL) + (up ? 16 : -8)}" text-anchor="middle">warTPC</text>`;
+  const tm = teff(st.theta), lm = calcL(tm, st.a);
+  g += `<circle cx="${X(tm)}" cy="${Y(lm)}" r="5" fill="var(--cu)" stroke="var(--panel)" stroke-width="2"/>`;
+  g += `<text class="lab" x="${X(tm) + 8}" y="${Y(lm) - 8}">${fmt(lm)} mm</text>`;
+  g += `<g id="x1" style="display:none"><line y1="${PAD.t}" y2="${PAD.t + F.h}" stroke="var(--mute)" stroke-dasharray="3 3"/></g>`;
+  g += `<rect x="${PAD.l}" y="${PAD.t}" width="${F.w}" height="${F.h}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), t = clamp((e.clientX - r.left - PAD.l) / F.w * 60, 0, 60);
+    const x = svg.querySelector('#x1'); x.style.display = ''; x.firstChild.setAttribute('x1', X(t)); x.firstChild.setAttribute('x2', X(t));
+    const tip = $('t1'); tip.style.display = 'block';
+    tip.innerHTML = `θ = ${t.toFixed(1)}°<br><b style="color:var(--cu)">■</b> pitch ${st.a.toFixed(2)}: ${fmt(calcL(t, st.a))} mm<br><b style="color:var(--s2)">■</b> warTPC 0.80: ${fmt(calcL(t, REF_A))} mm`;
+    tip.style.left = Math.min(X(t) + 12, F.W - tip.offsetWidth) + 'px'; tip.style.top = (PAD.t + 6) + 'px';
+  };
+  svg.onpointerleave = () => { $('t1').style.display = 'none'; svg.querySelector('#x1').style.display = 'none'; };
+}
+function drawC2() {
+  const svg = $('s2'), F = frame(svg); if (F.w < 50) return;
+  const a = st.a, hmin = 0.1, hmax = +(a - 0.05).toFixed(2);
+  const hs = Array.from({length: 161}, (_, i) => hmin + (hmax - hmin) * i / 160);
+  const X = h => PAD.l + (h - hmin) / (hmax - hmin) * F.w, Y = v => PAD.t + (1 - v) * F.h;
+  let g = '';
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) g += `<line x1="${PAD.l}" x2="${PAD.l + F.w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${PAD.l - 6}" y="${Y(v) + 4}" text-anchor="end">${(v * 100).toFixed(0)}%</text>`;
+  const step = [0.05, 0.1, 0.2, 0.25, 0.5].find(s => (hmax - hmin) / s <= 7) || 0.5;
+  for (let v = Math.ceil(hmin / step) * step; v <= hmax + 1e-9; v += step) g += `<text x="${X(v)}" y="${PAD.t + F.h + 18}" text-anchor="middle">${+v.toFixed(2)}</text>`;
+  g += `<text x="${PAD.l + F.w / 2}" y="${F.H - 2}" text-anchor="middle">hole Ø (mm), pitch ${a.toFixed(2)} mm</text>`;
+  const hopt = XOPT * Math.sqrt(3) * a / (2 * Math.PI);
+  if (hopt <= hmax) g += `<line x1="${X(hopt)}" x2="${X(hopt)}" y1="${PAD.t}" y2="${PAD.t + F.h}" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="${X(hopt) - 6}" y="${PAD.t + 14}" text-anchor="end">peak ${hopt.toFixed(2)} mm</text>`;
+  g += `<path d="${path(hs.map(h => [X(h), Y(modDepth(h, a))]))}" fill="none" stroke="var(--s2)" stroke-width="2"/>`;
+  g += `<path d="${path(hs.map(h => [X(h), Y(signal(h, a))]))}" fill="none" stroke="var(--cu)" stroke-width="2"/>`;
+  const h = hEff();
+  for (const [v, col] of [[modDepth(h, a), '--s2'], [signal(h, a), '--cu']]) g += `<circle cx="${X(h)}" cy="${Y(v)}" r="5" fill="var(${col})" stroke="var(--panel)" stroke-width="2"/>`;
+  g += `<g id="x2" style="display:none"><line y1="${PAD.t}" y2="${PAD.t + F.h}" stroke="var(--mute)" stroke-dasharray="3 3"/></g>`;
+  g += `<rect x="${PAD.l}" y="${PAD.t}" width="${F.w}" height="${F.h}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), hh = clamp(hmin + (e.clientX - r.left - PAD.l) / F.w * (hmax - hmin), hmin, hmax);
+    const x = svg.querySelector('#x2'); x.style.display = ''; x.firstChild.setAttribute('x1', X(hh)); x.firstChild.setAttribute('x2', X(hh));
+    const tip = $('t2'); tip.style.display = 'block';
+    tip.innerHTML = `Ø ${hh.toFixed(2)} mm (Ø/pitch ${(hh / a).toFixed(2)})<br><b style="color:var(--cu)">■</b> signal ${(100 * signal(hh, a)).toFixed(0)} %<br><b style="color:var(--s2)">■</b> modulation ${(100 * modDepth(hh, a)).toFixed(0)} %<br>light, both plates ${(100 * openFrac(hh, a) ** 2).toFixed(1)} %`;
+    tip.style.left = Math.min(X(hh) + 12, F.W - tip.offsetWidth) + 'px'; tip.style.top = (PAD.t + F.h * 0.45) + 'px';
+  };
+  svg.onpointerleave = () => { $('t2').style.display = 'none'; svg.querySelector('#x2').style.display = 'none'; };
+}
+
+// ---------------- controls and state
+let timer = 0, raf = 0;
+function changed(fromPlay) {
+  const h = hEff(), hmax = +(st.a - 0.05).toFixed(2);
+  $('a').value = st.a; $('aN').value = +st.a.toFixed(2);
+  $('h').max = hmax; $('h').value = h; $('hN').value = +h.toFixed(2);
+  $('theta').value = st.theta; $('thetaN').value = +st.theta.toFixed(2);
+  $('zoomOut').textContent = (2 * halfView()).toFixed(halfView() < 5 ? 1 : 0) + ' mm';
+  const Lc = calcL(st.theta, st.a), f = openFrac(h, st.a);
+  $('Lc').textContent = fmt(Lc) + ' mm'; $('Lp').textContent = (Lc / st.a).toFixed(3);
+  $('Lmax').textContent = fmt(calcL(0, st.a)) + ' mm';
+  $('open').textContent = (100 * f).toFixed(1) + ' %'; $('T2').textContent = (100 * f * f).toFixed(2) + ' %';
+  const el = edgeLight(h);
+  $('edge').textContent = el > 0 ? (100 * el).toFixed(1) + ' %' : '0 % (blocked)';
+  for (const id of ['Lm', 'ratio', 'mod']) $(id).style.opacity = 0.4;
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawCell(); drawCam(); drawC1(); drawC2(); });
+  clearTimeout(timer); timer = setTimeout(measure, st.playing ? 0 : 120);
+  window.claude?.hot?.snapshot?.(() => ({a: st.a, h: st.h, theta: st.theta, zoom: st.zoom, keep: st.keep, mode: st.mode}));
+}
+function setPitch(v) {
+  const ratio = hEff() / st.a;
+  st.a = clamp(+v, 0.4, 2);
+  if (st.keep) st.h = clamp(ratio * st.a, 0.1, st.a - 0.05);
+}
+$('a').addEventListener('input', e => { setPitch(e.target.value); changed(); });
+$('aN').addEventListener('change', e => { setPitch(+e.target.value || st.a); changed(); });
+$('h').addEventListener('input', e => { st.h = +e.target.value; changed(); });
+$('hN').addEventListener('change', e => { st.h = clamp(+e.target.value || st.h, 0.1, st.a - 0.05); changed(); });
+$('theta').addEventListener('input', e => { st.theta = +e.target.value; changed(); });
+$('thetaN').addEventListener('change', e => { st.theta = clamp(+e.target.value || 0, 0, 60); changed(); });
+$('minus').addEventListener('click', () => { st.theta = clamp(+(st.theta - 0.1).toFixed(2), 0, 60); changed(); });
+$('plus').addEventListener('click', () => { st.theta = clamp(+(st.theta + 0.1).toFixed(2), 0, 60); changed(); });
+$('war').addEventListener('click', () => { st.a = 0.8; st.h = 0.5; changed(); });
+$('keep').addEventListener('change', e => { st.keep = e.target.checked; st.h = hEff(); changed(); });
+$('mode').addEventListener('change', e => { st.mode = e.target.value; changed(); });
+$('zoom').addEventListener('input', e => { st.zoom = +e.target.value; changed(); });
+let last = 0, dir = 1;
+function tick(now) {
+  if (!st.playing) return;
+  const dt = last ? Math.min(0.1, (now - last) / 1000) : 0, k = +$('speed').value; last = now;
+  if (st.mode === 'theta') st.theta = (st.theta + dt * 5 * k) % 60;
+  else if (st.mode === 'a') {
+    let v = st.a + dir * dt * 0.12 * k;
+    if (v > 2) { v = 2; dir = -1; } if (v < 0.4) { v = 0.4; dir = 1; }
+    setPitch(v);
+  } else {
+    st.h = hEff(); let v = st.h + dir * dt * 0.06 * k, hmax = st.a - 0.05;
+    if (v > hmax) { v = hmax; dir = -1; } if (v < 0.1) { v = 0.1; dir = 1; }
+    st.h = v;
+  }
+  changed(true);
+  requestAnimationFrame(tick);
+}
+$('play').addEventListener('click', () => {
+  st.playing = !st.playing; $('play').textContent = st.playing ? 'Pause' : 'Play';
+  if (st.playing) { last = 0; requestAnimationFrame(tick); } else changed();
+});
+const ro = new ResizeObserver(() => { drawCell(); drawCam(); drawC1(); drawC2(); });
+for (const el of [cell, $('gl'), $('s1'), $('s2')]) ro.observe(el);
+function start(s) {
+  if (s && typeof s.a === 'number') Object.assign(st, {a: clamp(s.a, 0.4, 2), h: s.h, theta: s.theta, zoom: s.zoom, keep: !!s.keep, mode: s.mode || 'theta'});
+  $('zoom').value = st.zoom; $('keep').checked = st.keep; $('mode').value = st.mode; changed();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
